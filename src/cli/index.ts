@@ -260,139 +260,14 @@ program
         console.error("\n✘ Deployment failed.");
         console.error("If you see 'Binding name already in use', you might have a conflict between 'vars' and 'secrets' on Cloudflare.");
         console.error("Try running: npx wrangler secret delete LABELER_DID");
-        throw e;
-      }
-      
       console.log("\nDeployment complete!");
     } catch (e) {
       console.error("Deployment failed. Have you run 'setup' first?");
     }
   });
 
-program
-  .command("reports")
-  .description("List and manage reports via API")
-  .option("-l, --limit <number>", "Limit results", "20")
-  .action(async (options) => {
-    try {
-        const configRaw = await fs.readFile("rito-config.json", "utf8");
-        const config = JSON.parse(configRaw);
-        
-        const limit = parseInt(options.limit, 10);
-        console.log(`Fetching last ${limit} reports from ${config.endpoint}...`);
-
-        const lxm = "blue.rito.labeler.listReports";
-        const jwt = await createXrpcJwt(config.did, config.signingKey, config.did, lxm);
-
-        const res = await fetch(`${config.endpoint}/xrpc/${lxm}?limit=${limit}`, {
-            headers: { "Authorization": `Bearer ${jwt}` }
-        });
-
-        if (!res.ok) throw new Error(`API Error: ${res.status} ${await res.text()}`);
-        const { reports } = await res.json() as any;
-
-        if (reports.length === 0) {
-            console.log("No reports found.");
-            return;
-        }
-
-        console.table(reports.map((r: any) => ({
-            id: r.id,
-            reason: r.reasonType,
-            subject: r.subject.uri,
-            status: r.status,
-            at: r.createdAt
-        })));
-        
-        const actionRes = await prompts({
-            type: "select",
-            name: "action",
-            message: "Action?",
-            choices: [
-                { title: "Update Report Status", value: "update" },
-                { title: "Exit", value: "exit" }
-            ]
-        });
-
-        if (actionRes.action === "update") {
-            const up = await prompts([
-                { type: "number", name: "id", message: "Report ID to update:" },
-                { 
-                    type: "select", 
-                    name: "status", 
-                    message: "New Status",
-                    choices: [
-                        { title: "Pending", value: "pending" },
-                        { title: "Resolved", value: "resolved" },
-                        { title: "Dismissed", value: "dismissed" }
-                    ]
-                },
-                { type: "text", name: "notes", message: "Moderator Memo (optional)" }
-            ]);
-
-            const updateLxm = "blue.rito.labeler.updateReport";
-            const updateJwt = await createXrpcJwt(config.did, config.signingKey, config.did, updateLxm);
-            
-            const updateRes = await fetch(`${config.endpoint}/xrpc/${updateLxm}`, {
-                method: "POST",
-                headers: { 
-                    "Authorization": `Bearer ${updateJwt}`,
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ id: up.id, status: up.status, notes: up.notes })
-            });
-
-            if (!updateRes.ok) throw new Error(`Update failed: ${await updateRes.text()}`);
-            console.log("Report updated successfully.");
-        }
-    } catch (e: any) {
-        console.error(`Error: ${e.message}`);
-    }
-  });
-
-program
-  .command("moderator")
-  .description("Manage moderators via API")
-  .option("-a, --add <did>", "Add a moderator DID")
-  .option("-r, --remove <did>", "Remove a moderator DID")
-  .option("-l, --list", "List all moderators")
-  .action(async (options) => {
-    try {
-        const configRaw = await fs.readFile("rito-config.json", "utf8");
-        const config = JSON.parse(configRaw);
-
-        if (options.add) {
-            const lxm = "blue.rito.labeler.addModerator";
-            const jwt = await createXrpcJwt(config.did, config.signingKey, config.did, lxm);
-            const res = await fetch(`${config.endpoint}/xrpc/${lxm}`, {
-                method: "POST",
-                headers: { "Authorization": `Bearer ${jwt}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ did: options.add })
-            });
-            if (!res.ok) throw new Error(await res.text());
-            console.log(`Moderator ${options.add} added.`);
-        } else if (options.remove) {
-            const lxm = "blue.rito.labeler.removeModerator";
-            const jwt = await createXrpcJwt(config.did, config.signingKey, config.did, lxm);
-            const res = await fetch(`${config.endpoint}/xrpc/${lxm}`, {
-                method: "POST",
-                headers: { "Authorization": `Bearer ${jwt}`, "Content-Type": "application/json" },
-                body: JSON.stringify({ did: options.remove })
-            });
-            if (!res.ok) throw new Error(await res.text());
-            console.log(`Moderator ${options.remove} removed.`);
-        } else if (options.list) {
-            const lxm = "blue.rito.labeler.listModerators";
-            const jwt = await createXrpcJwt(config.did, config.signingKey, config.did, lxm);
-            const res = await fetch(`${config.endpoint}/xrpc/${lxm}`, {
-                headers: { "Authorization": `Bearer ${jwt}` }
-            });
-            if (!res.ok) throw new Error(await res.text());
-            const { moderators } = await res.json() as any;
-            console.table(moderators);
-        }
-    } catch (e: any) {
-        console.error(`Error: ${e.message}`);
+program.parse();
+;
     }
   });
 

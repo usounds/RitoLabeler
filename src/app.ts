@@ -11,6 +11,8 @@ export interface LabelerEnv {
 
 import { cors } from "hono/cors";
 
+declare const APP_VERSION: string;
+
 export function createLabeler() {
     const app = new Hono<{ Bindings: LabelerEnv }>();
 
@@ -25,7 +27,7 @@ export function createLabeler() {
     });
 
     // Health check
-    app.get("/xrpc/_health", (c) => c.json({ status: "ok", version: "0.0.1", app: "Rito Labeler" }));
+    app.get("/xrpc/_health", (c) => c.json({ status: "ok", version: APP_VERSION, app: "Rito Labeler" }));
 
     // Helper to get the DO stub for the singleton instance
     function getStub(c: any) {

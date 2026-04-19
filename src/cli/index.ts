@@ -18,6 +18,7 @@ import PACKAGE_JSON_TEMPLATE_STR from "../templates/package.json.template";
 import WORKER_TEMPLATE from "../templates/worker.ts.template";
 
 const PACKAGE_JSON_TEMPLATE = JSON.parse(PACKAGE_JSON_TEMPLATE_STR);
+declare const APP_VERSION: string;
 
 
 async function createXrpcJwt(did: string, signingKeyHex: string, aud: string, lxm: string) {
@@ -51,7 +52,7 @@ const program = new Command();
 program
   .name("rito-labeler")
   .description("CLI to manage and deploy your Cloudflare Labeler")
-  .version("1.0.0");
+  .version(APP_VERSION);
 
 program
   .command("setup")
@@ -142,9 +143,8 @@ program
 
       // Save to files immediately
       console.log("Step 3: Saving initial configuration...");
-      await fs.writeFile("rito-config.json", JSON.stringify(config, null, 2));
       await fs.writeFile(".dev.vars", `LABELER_DID="${config.did}"\nSIGNING_KEY="${config.signingKey}"\n`);
-      console.log("  → Configuration saved to rito-config.json and .dev.vars");
+      console.log("  → Configuration saved to .dev.vars");
 
       // Update wrangler config with DID and custom domain
       try {
@@ -191,7 +191,16 @@ program
       console.log("  → Service declaration successful.");
       
       console.log("\nSetup complete!");
-      console.log("Run the following command to deploy:\n");
+      console.log("\x1b[31m%s\x1b[0m", "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+      console.log("\x1b[31m%s\x1b[0m", "  IMPORTANT SECURITY WARNING:");
+      console.log("\x1b[31m%s\x1b[0m", "  The .dev.vars file contains your PRIVATE SIGNING KEY.");
+      console.log("\x1b[31m%s\x1b[0m", "  - NEVER commit this file to Git.");
+      console.log("\x1b[31m%s\x1b[0m", "  - NEVER share its content with anyone.");
+      console.log("\x1b[31m%s\x1b[0m", "  - BACK UP this file safely (e.g. in a Password Manager).");
+      console.log("\x1b[31m%s\x1b[0m", "  If you lose it, you will lose control over your labeler!");
+      console.log("\x1b[31m%s\x1b[0m", "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+
+      console.log("\nRun the following command to deploy:\n");
       console.log("  pnpm install && pnpm run deploy\n");
       return;
     }
@@ -225,9 +234,8 @@ program
     const devVars = `LABELER_DID="${did}"\nSIGNING_KEY="${response.privateKey}"\n`;
     await fs.writeFile(".dev.vars", devVars);
     
-    const config = { did, signingKey: response.privateKey, endpoint: "http://localhost:8787" }; // default for existing
-    await fs.writeFile("rito-config.json", JSON.stringify(config, null, 2));
-    console.log("\nConfiguration saved.");
+    console.log("\nConfiguration saved to .dev.vars.");
+    console.log("\x1b[31mWarning: Keep .dev.vars safe and never share it!\x1b[0m");
   });
 
 program
@@ -235,8 +243,13 @@ program
   .description("Deploy the labeler to Cloudflare Workers")
   .action(async () => {
     try {
-      const configRaw = await fs.readFile("rito-config.json", "utf8");
-      const config = JSON.parse(configRaw);
+      const devVars = await fs.readFile(".dev.vars", "utf8");
+      const signingKeyMatch = devVars.match(/SIGNING_KEY="([^"]+)"/);
+      const signingKey = signingKeyMatch ? signingKeyMatch[1] : null;
+
+      if (!signingKey) {
+        throw new Error("SIGNING_KEY not found in .dev.vars");
+      }
       
       console.log("Starting deployment...");
       
@@ -246,7 +259,7 @@ program
       // 2. Set Secrets (SIGNING_KEY is the only secret we need)
       console.log("Setting secrets on Cloudflare...");
       try {
-        execSync(`echo "${config.signingKey}" | npx wrangler secret put SIGNING_KEY`, { stdio: "inherit" });
+        execSync(`echo "${signingKey}" | npx wrangler secret put SIGNING_KEY`, { stdio: "inherit" });
       } catch (e) {
         console.warn("  ⚠ Failed to set SIGNING_KEY secret. It might already exist or you might not have permission.");
       }

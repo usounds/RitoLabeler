@@ -1,4 +1,5 @@
 import { defineConfig } from 'tsup';
+import pkg from './package.json';
 
 export default defineConfig({
   entry: {
@@ -25,5 +26,8 @@ export default defineConfig({
   ],
   loader: {
     '.template': 'text',
+  },
+  define: {
+    APP_VERSION: JSON.stringify(pkg.version),
   },
 });

@@ -1,0 +1,15 @@
+{
+	"name": "my-rito-labeler",
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "labeler deploy"
+	},
+	"dependencies": {
+		"@rito-blue/labeler": "latest"
+	},
+	"devDependencies": {
+		"wrangler": "^4.0.0",
+		"@cloudflare/workers-types": "^4.20240418.1"
+	}
+}

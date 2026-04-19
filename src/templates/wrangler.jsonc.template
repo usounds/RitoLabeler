@@ -1,0 +1,33 @@
+{
+	"name": "rito-labeler",
+	"main": "src/index.ts",
+	"compatibility_date": "2024-04-03",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"vars": {
+		"LABELER_DID": "DID_PLACEHOLDER"
+	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "SUBSCRIBERS",
+				"class_name": "LabelerSubscribers"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"LabelerSubscribers"
+			]
+		}
+	],
+	"routes": [
+		{
+			"pattern": "DOMAIN_PLACEHOLDER",
+			"custom_domain": true
+		}
+	]
+}

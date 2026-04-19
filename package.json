@@ -1,0 +1,71 @@
+{
+  "name": "@rito-blue/labeler",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Lightweight Bluesky labeler server for Cloudflare Workers.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "rito-labeler": "./dist/cli.js",
+    "labeler": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy:beta": "pnpm build && pnpm version prerelease --preid=beta && git push origin main --follow-tags && pnpm publish --access public --tag beta --no-git-checks",
+    "deploy": "pnpm build && pnpm version patch && git push origin main --follow-tags && pnpm publish --access public --no-git-checks",
+    "build": "tsup",
+    "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage"
+  },
+  "keywords": [
+    "bluesky",
+    "atproto",
+    "labeler",
+    "cloudflare-workers",
+    "hono",
+    "ozone"
+  ],
+  "author": "usounds.work",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usounds/RitoLabeler.git"
+  },
+  "homepage": "https://github.com/usounds/RitoLabeler#readme",
+  "bugs": {
+    "url": "https://github.com/usounds/RitoLabeler/issues"
+  },
+  "packageManager": "pnpm@10.25.0",
+  "dependencies": {
+    "@atcute/atproto": "^3.1.11",
+    "@atcute/bluesky": "^3.3.3",
+    "@atcute/cbor": "^2.3.2",
+    "@atcute/client": "^4.2.1",
+    "@atcute/identity": "^1.1.4",
+    "@atcute/identity-resolver": "^1.2.2",
+    "@atcute/lexicons": "^1.3.0",
+    "@atcute/ozone": "^3.1.14",
+    "@atcute/xrpc-server": "^0.1.12",
+    "@noble/curves": "^2.2.0",
+    "@noble/hashes": "^2.2.0",
+    "commander": "^14.0.3",
+    "hono": "^4.12.14",
+    "prompts": "^2.4.2",
+    "uint8arrays": "^5.1.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260418.1",
+    "@types/node": "^25.6.0",
+    "@types/prompts": "^2.4.9",
+    "@vitest/coverage-v8": "^4.1.4",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.4",
+    "wrangler": "^4.83.0"
+  }
+}

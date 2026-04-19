@@ -1,0 +1,6 @@
+import { createLabeler, LabelerSubscribers } from "@rito-blue/labeler";
+
+const app = createLabeler();
+
+export { LabelerSubscribers };
+export default app;

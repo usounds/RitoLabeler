@@ -3,7 +3,7 @@
 [![npm version](https://img.shields.io/npm/v/@rito-blue/labeler.svg?style=flat-square)](https://www.npmjs.com/package/@rito-blue/labeler)
 [![license](https://img.shields.io/npm/l/@rito-blue/labeler.svg?style=flat-square)](https://github.com/usounds/RitoLabeler/blob/main/LICENSE)
 
-Lightweight Bluesky/ATProto labeler server designed for **Cloudflare Workers**. 
+Lightweight Bluesky labeler server designed for **Cloudflare Workers**. 
 Fast, serverless, and easy to deploy.
 
 ## Features

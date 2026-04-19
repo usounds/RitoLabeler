@@ -256,18 +256,14 @@ program
       console.log("Deploying worker...");
       try {
         execSync("npx wrangler deploy", { stdio: "inherit" });
+        console.log("\nDeployment complete!");
       } catch (e) {
         console.error("\n✘ Deployment failed.");
         console.error("If you see 'Binding name already in use', you might have a conflict between 'vars' and 'secrets' on Cloudflare.");
         console.error("Try running: npx wrangler secret delete LABELER_DID");
-      console.log("\nDeployment complete!");
+      }
     } catch (e) {
       console.error("Deployment failed. Have you run 'setup' first?");
-    }
-  });
-
-program.parse();
-;
     }
   });
 

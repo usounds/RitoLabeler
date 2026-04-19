@@ -146,7 +146,10 @@ export class LabelerSubscribers extends DurableObject<Env> {
              VALUES (?, ?, ?, ?, ?)`,
             uri,
             "tools.ozone.moderation.defs#modEventLabel",
-            JSON.stringify({ createLabelVals: [val], negateLabelVals: [] }),
+            JSON.stringify(neg 
+                ? { createLabelVals: [], negateLabelVals: [val] } 
+                : { createLabelVals: [val], negateLabelVals: [] }
+            ),
             actorDid || src,
             cts
         );

@@ -34,9 +34,11 @@ This library implements a subset of ATProto XRPC endpoints relevant to labeling 
 
 ### 1. Setup
 
-Run the following command to initialize your project and register your labeler on the network:
+Create a new directory and run the following command to initialize your project:
 
 ```bash
+mkdir my-labeler
+cd my-labeler
 npx @rito-blue/labeler@latest setup
 ```
 

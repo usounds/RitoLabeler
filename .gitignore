@@ -24,10 +24,10 @@ node_modules/
 dist/
 
 temp_porting
-test-labeler
+test*
 dist/
 .dev.*
-scratch/
+./scratch/
 coverage
 debug-verify.ts
 proof-of-fix.ts

@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { frameToBytes } from "./core/util.js";
-import type { FormattedLabel, UnsignedLabel, CreateReportData, SavedReport } from "./core/types.js";
-import { formatLabel, toSignedLabel } from "./core/labels.js";
-import { parsePrivateKey } from "./core/crypto.js";
+import { frameToBytes } from "@rito-blue/cli/core/util";
+import type { FormattedLabel, UnsignedLabel, CreateReportData, SavedReport } from "@rito-blue/cli/core/types";
+import { formatLabel, toSignedLabel } from "@rito-blue/cli/core/labels";
+import { parsePrivateKey } from "@rito-blue/cli/core/crypto";
 
 interface Env {
     SUBSCRIBERS: DurableObjectNamespace<LabelerSubscribers>;

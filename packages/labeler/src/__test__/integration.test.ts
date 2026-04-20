@@ -11,7 +11,7 @@ describe("integration", () => {
         };
         env = {
             LABELER_DID: "did:plc:labeler",
-            SIGNING_KEY: "01".repeat(32),
+            LABELER_SIGNING_KEY: "01".repeat(32),
             SUBSCRIBERS: {
                 idFromName: vi.fn().mockReturnValue({}),
                 get: vi.fn().mockReturnValue({
@@ -70,12 +70,12 @@ describe("integration", () => {
         expect(await res.text()).toBe("error");
     });
 
-    it("works without signingKey", async () => {
+    it("works without labelerSigningKey", async () => {
         mockPds.fetch.mockResolvedValue(new Response(JSON.stringify({ id: "d" }), { status: 200 }));
         
         const integration = integrateLabeler(mockPds, { signingKey: undefined });
         const req = new Request("https://example.com/.well-known/did.json");
-        const res = await integration.fetch(req, { ...env, SIGNING_KEY: undefined }, {});
+        const res = await integration.fetch(req, { ...env, LABELER_SIGNING_KEY: undefined }, {});
         const doc = await res.json() as any;
 
         expect(doc.verificationMethod).toBeUndefined();
@@ -85,12 +85,7 @@ describe("integration", () => {
     it("routes /xrpc/com.atproto.label.* to labeler", async () => {
         const integration = integrateLabeler(mockPds);
         const req = new Request("https://example.com/xrpc/com.atproto.label.queryLabels");
-        
-        // This will call createLabeler() internally and then labeler.fetch()
         const res = await integration.fetch(req, env, {});
-        
-        // Status might be 200 (if handled) or something else depending on mock, 
-        // but it should NOT call mockPds.fetch
         expect(mockPds.fetch).not.toHaveBeenCalled();
     });
 

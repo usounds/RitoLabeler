@@ -48,7 +48,7 @@ export type SavedLabel = FormattedLabel & { id: number };
 export type CreateReportData = {
     reasonType: string;
     reason?: string;
-    subject: { uri: string; cid?: string };
+    subject: { uri: string; cid?: string } | { did: string };
 };
 
 export type SavedReport = CreateReportData & {

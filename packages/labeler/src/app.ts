@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import { LabelerSubscribers } from "./subscribers.js";
-import { verifyJwt } from "./core/crypto.js";
+import { verifyJwt } from "../../cli/src/core/crypto.js";
 import { XRPCError } from "@atcute/xrpc-server";
 
 export interface LabelerEnv {
     SUBSCRIBERS: DurableObjectNamespace<LabelerSubscribers>;
     LABELER_DID: string;
     LABELER_SIGNING_KEY: string;
+    SIGNING_KEY?: string; // For PDS (Cirrus) integration
+    PDS_SIGNING_KEY?: string; // Backward compatibility, mapped to SIGNING_KEY in integration.ts
 }
 
 import { cors } from "hono/cors";

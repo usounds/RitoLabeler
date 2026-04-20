@@ -1,4 +1,4 @@
-# Rito Labeler Stack
+# Rito Labeler
 
 [English](#english) | [日本語](#日本語)
 
@@ -7,7 +7,7 @@
 ## English
 
 ### 🚀 What is this?
-A zero-config tool to set up your own  **Integrated Server (PDS + Labeler)** on Cloudflare Workers with a single command.
+A zero-config tool to set up your own **Integrated Server (PDS + Labeler)** on Cloudflare Workers with a single command.
 
 ### 🛠️ Quick Start
 Create a new directory and run the following command:

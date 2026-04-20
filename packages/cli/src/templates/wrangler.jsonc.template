@@ -7,10 +7,7 @@
 	],
 	"durable_objects": {
 		"bindings": [
-			{
-				"name": "ACCOUNT",
-				"class_name": "AccountDurableObject"
-			},
+			/*ACCOUNT_BINDING*/
 			{
 				"name": "SUBSCRIBERS",
 				"class_name": "LabelerSubscribers"
@@ -21,24 +18,14 @@
 		{
 			"tag": "v1",
 			"new_sqlite_classes": [
-				"AccountDurableObject",
+				/*ACCOUNT_CLASS*/
 				"LabelerSubscribers"
 			]
 		}
 	],
-    "r2_buckets": [
-		{
-			"binding": "BLOBS",
-			"bucket_name": "pds-blobs"
-		}
-	],
+    /*R2_BUCKETS*/
 	"vars": {
-		"PDS_HOSTNAME": "DOMAIN_PLACEHOLDER",
-		"DID": "DID_PLACEHOLDER",
-		"HANDLE": "HANDLE_PLACEHOLDER",
-        "LABELER_DID": "DID_PLACEHOLDER",
-		"SIGNING_KEY_PUBLIC": "PDS_SIGNING_KEY_PUBLIC_PLACEHOLDER",
-		"INITIAL_ACTIVE": "true"
+		"LABELER_DID": "DID_PLACEHOLDER"/*EXTRA_VARS*/
 	},
 	"routes": [
 		{

@@ -15,7 +15,7 @@ describe("LabelerSubscribers", () => {
 			})
 		};
 		state = { storage: { sql: mockSql } };
-		env = { SIGNING_KEY: "01".repeat(32), LABELER_DID: "did:plc:labeler" };
+		env = { LABELER_SIGNING_KEY: "01".repeat(32), LABELER_DID: "did:plc:labeler" };
 		subscribers = new LabelerSubscribers(state, env);
 		mockSql.exec.mockClear();
 	});

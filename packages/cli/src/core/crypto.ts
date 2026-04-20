@@ -155,7 +155,7 @@ export function getMultibasePublicKey(privHex: string): string {
     let pubKey: Uint8Array;
     let alg: string;
 
-    // Default to K256 for ATProto PDS/Labeler
+    // Default to K256 for atproto PDS/Labeler
     alg = SECP256K1_JWT_ALG;
     pubKey = k256.getPublicKey(privBytes, true);
 

@@ -1,5 +1,5 @@
 import { createLabeler } from "./app.js";
-import { getMultibasePublicKey } from "./core/crypto.js";
+import { getMultibasePublicKey } from "@rito-blue/cli/core/crypto";
 
 export interface IntegrationOptions {
     /** Override the labeler DID. If not provided, env.LABELER_DID is used. */
@@ -22,40 +22,37 @@ export function integrateLabeler(pdsHandler: { fetch: Function }, options: Integ
                     try {
                         const doc = await response.json() as any;
                         const labelerDid = options.labelerDid || env.LABELER_DID || doc.id;
-                        const signingKey = options.signingKey || env.LABELER_SIGNING_KEY;
+                        const labelerSigningKey = options.signingKey || env.LABELER_SIGNING_KEY;
 
-                        // Add verificationMethod if we have a key
-                        if (signingKey) {
-                            const pubKeyMultibase = getMultibasePublicKey(signingKey);
+                        // Add Labeler's verificationMethod
+                        if (labelerSigningKey) {
+                            const pubKeyMultibase = getMultibasePublicKey(labelerSigningKey);
                             const methodId = `${doc.id}#atproto_labeler`;
                             
-                            // Check if already exists to avoid duplicates
-                            if (!doc.verificationMethod?.find((m: any) => m.id === methodId)) {
-                                doc.verificationMethod = doc.verificationMethod || [];
-                                doc.verificationMethod.push({
-                                    id: methodId,
-                                    type: "EcdsaSecp256k1VerificationKey2019",
-                                    controller: doc.id,
-                                    publicKeyMultibase: pubKeyMultibase,
-                                });
-                            }
-                        }
-
-                        // Add service if not already there
-                        const serviceId = "#atproto_labeler";
-                        if (!doc.service?.find((s: any) => s.id === serviceId)) {
-                            doc.service = doc.service || [];
-                            doc.service.push({
-                                id: serviceId,
-                                type: "AtprotoLabeler",
-                                serviceEndpoint: `https://${url.hostname}`,
+                            // Remove any existing stale labeler key and add fresh one
+                            doc.verificationMethod = (doc.verificationMethod || []).filter((m: any) => m.id !== methodId);
+                            doc.verificationMethod.push({
+                                id: methodId,
+                                type: "EcdsaSecp256k1VerificationKey2019",
+                                controller: doc.id,
+                                publicKeyMultibase: pubKeyMultibase,
                             });
                         }
+
+                        // Add Labeler service if not already there
+                        const serviceId = "#atproto_labeler";
+                        doc.service = (doc.service || []).filter((s: any) => s.id !== serviceId);
+                        doc.service.push({
+                            id: serviceId,
+                            type: "AtprotoLabeler",
+                            serviceEndpoint: `https://${url.hostname}`,
+                        });
 
                         return new Response(JSON.stringify(doc), {
                             status: 200,
                             headers: {
                                 "content-type": "application/did+ld+json;charset=UTF-8",
+                                "access-control-allow-origin": "*",
                             },
                         });
                     } catch (e) {

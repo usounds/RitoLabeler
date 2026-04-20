@@ -1,0 +1,7 @@
+/*MODE_IMPORT*/
+
+export { LabelerSubscribers/*MODE_EXPORT_DO*/ };
+
+/*MODE_INIT*/
+
+export default /*MODE_DEFAULT*/;

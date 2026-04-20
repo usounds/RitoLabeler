@@ -1,14 +1,17 @@
 {
   "name": "rito-labeler-monorepo",
   "private": true,
-  "description": "Monorepo for Rito Labeler Stack (Backend & Frontend)",
+  "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @rito-blue/labeler dev",
-    "build": "pnpm --filter @rito-blue/labeler build",
-    "deploy": "pnpm --filter @rito-blue/labeler deploy",
-    "test": "pnpm -r test"
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "coverage": "pnpm --filter @rito-blue/labeler coverage"
   },
   "devDependencies": {
-    "typescript": "^5.4.5"
-  }
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.4"
+  },
+  "packageManager": "pnpm@10.25.0"
 }

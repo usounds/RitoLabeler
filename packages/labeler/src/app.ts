@@ -6,7 +6,7 @@ import { XRPCError } from "@atcute/xrpc-server";
 export interface LabelerEnv {
     SUBSCRIBERS: DurableObjectNamespace<LabelerSubscribers>;
     LABELER_DID: string;
-    SIGNING_KEY: string;
+    LABELER_SIGNING_KEY: string;
 }
 
 import { cors } from "hono/cors";

@@ -7,7 +7,7 @@ import { parsePrivateKey } from "./core/crypto.js";
 interface Env {
     SUBSCRIBERS: DurableObjectNamespace<LabelerSubscribers>;
     LABELER_DID: string;
-    SIGNING_KEY: string;
+    LABELER_SIGNING_KEY: string;
 }
 
 export class LabelerSubscribers extends DurableObject<Env> {
@@ -127,7 +127,7 @@ export class LabelerSubscribers extends DurableObject<Env> {
     // --- DB RPC Methods ---
 
     async saveLabel(label: UnsignedLabel, actorDid?: string): Promise<{ id: number }> {
-        const signingKey = parsePrivateKey(this.env.SIGNING_KEY);
+        const signingKey = parsePrivateKey(this.env.LABELER_SIGNING_KEY);
         const signed = toSignedLabel(label, signingKey);
         const { src, uri, cid, val, neg, cts, exp, sig } = signed;
 

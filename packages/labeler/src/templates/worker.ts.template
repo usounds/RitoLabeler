@@ -1,0 +1,9 @@
+import pds, { AccountDurableObject } from "@getcirrus/pds";
+import { integrateLabeler, LabelerSubscribers } from "@rito-blue/labeler";
+
+export { AccountDurableObject, LabelerSubscribers };
+
+// Connect PDS and Labeler together
+const stack = integrateLabeler(pds);
+
+export default stack;

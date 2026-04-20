@@ -1,75 +1,54 @@
-# Rito Labeler
+# Rito Labeler Stack
 
-[![npm version](https://img.shields.io/npm/v/@rito-blue/labeler.svg?style=flat-square)](https://www.npmjs.com/package/@rito-blue/labeler)
-[![license](https://img.shields.io/npm/l/@rito-blue/labeler.svg?style=flat-square)](https://github.com/usounds/RitoLabeler/blob/main/LICENSE)
+[English](#english) | [日本語](#日本語)
 
-Lightweight Bluesky labeler server designed for **Cloudflare Workers**. 
-Fast, serverless, and easy to deploy.
+---
 
-## Features
+## English
 
-- 🚀 **Serverless**: Built for Cloudflare Workers (Hono + Durable Objects).
-- 🛠️ **CLI Setup**: Interactive CLI to handle PDS registration and deployment in minutes.
-- 🛡️ **JWT Auth**: Robust authentication for moderator actions.
+### 🚀 What is this?
+A zero-config tool to set up your own  **Integrated Server (PDS + Labeler)** on Cloudflare Workers with a single command.
 
-## Supported Endpoints
-
-This library implements a subset of ATProto XRPC endpoints relevant to labeling and moderation:
-
-### Labeling
-- `com.atproto.label.queryLabels`: Retrieve labels.
-- `com.atproto.label.subscribeLabels`: Real-time label stream (Websocket).
-
-### Moderation (Ozone Compatible)
-- `tools.ozone.moderation.emitEvent`: Labeling and Acknowledgment actions.
-- `tools.ozone.moderation.queryStatuses`: Query moderation statuses of subjects.
-- `tools.ozone.moderation.queryEvents`: Query moderation history.
-- `com.atproto.moderation.createReport`: Receive reports from users.
-
-### Team Management
-- `tools.ozone.team.listMembers`: List moderators.
-- `tools.ozone.team.updateMember`: Add/Update moderator roles.
-
-## Quick Start
-
-### 1. Setup
-
-Create a new directory and run the following command to initialize your project:
+### 🛠️ Quick Start
+Create a new directory and run the following command:
 
 ```bash
-mkdir my-labeler
-cd my-labeler
+mkdir my-rito-labeler
+cd my-rito-labeler
 npx @rito-blue/labeler@latest setup
 ```
 
-Follow the prompts to enter your Handle, Master Password, and endpoint URL.
+After setup, run `pnpm build && pnpm run deploy` to go live.
 
-### 2. Deploy
+### 📖 Details & Developer Docs
+For detailed configuration, authentication, and architecture, please refer to the package READMEs.
 
-Once the setup is complete, install dependencies and deploy to your Cloudflare account:
+- [Backend (PDS + Labeler Core)](packages/labeler/README.md)
+- [Frontend (Upcoming)](packages/frontend/README.md)
+
+---
+
+## 日本語
+
+### 🚀 これは何か？
+コマンド一発で、自分専用の **統合サーバー（PDS + Labeler）** が Cloudflare Workers 上に構築できるツールです。
+
+### 🛠️ クイックスタート
+新しいディレクトリを作成して、以下のコマンドを実行するだけです：
 
 ```bash
-pnpm install
-pnpm run deploy
+mkdir my-rito-labeler
+cd my-rito-labeler
+npx @rito-blue/labeler@latest setup
 ```
 
-## CLI Commands
+セットアップ完了後、`pnpm build && pnpm run deploy` でデプロイが完了します。
 
-If you have `@rito-blue/labeler` installed as a dependency, you can use these commands:
+### 📖 詳細と開発者向けドキュメント
+バックエンドの詳細な設定、認証、アーキテクチャについては、各パッケージの README を参照してください。
 
-- `npx @rito-blue/labeler setup`: Interactive setup and PDS registration.
-- `npx @rito-blue/labeler deploy`: Set secrets and deploy to Cloudflare Workers.
-
-## Architecture
-
-Rito Labeler uses:
-- **Hono**: High-performance web framework.
-- **Durable Objects**: For websocket, state management and label indexing.
+- [バックエンド (PDS + Labeler 本体) の詳細](packages/labeler/README.md)
+- [フロントエンド (開発中)](packages/frontend/README.md)
 
 ## License
-
-MIT License - Copyright (c) 2026 usounds.work
-
-## Contributing
-
-Vulnerabilities should be reported via Bluesky [@usounds.work](https://bsky.app/profile/usounds.work).
+MIT

@@ -6,10 +6,11 @@
 		"deploy": "labeler deploy"
 	},
 	"dependencies": {
-		"@rito-blue/labeler": "latest"
+		"@rito-blue/labeler": "latest",
+        "@getcirrus/pds": "latest"
 	},
 	"devDependencies": {
-		"wrangler": "^4.0.0",
-		"@cloudflare/workers-types": "^4.20240418.1"
+		"wrangler": "^4.83.0",
+		"@cloudflare/workers-types": "^4.20260418.1"
 	}
 }

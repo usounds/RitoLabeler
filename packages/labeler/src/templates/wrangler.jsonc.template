@@ -1,0 +1,49 @@
+{
+	"name": "rito-labeler",
+	"main": "src/index.ts",
+	"compatibility_date": "2025-12-02",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "ACCOUNT",
+				"class_name": "AccountDurableObject"
+			},
+			{
+				"name": "SUBSCRIBERS",
+				"class_name": "LabelerSubscribers"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"AccountDurableObject",
+				"LabelerSubscribers"
+			]
+		}
+	],
+    "r2_buckets": [
+		{
+			"binding": "BLOBS",
+			"bucket_name": "pds-blobs"
+		}
+	],
+	"vars": {
+		"PDS_HOSTNAME": "DOMAIN_PLACEHOLDER",
+		"DID": "DID_PLACEHOLDER",
+		"HANDLE": "HANDLE_PLACEHOLDER",
+        "LABELER_DID": "DID_PLACEHOLDER",
+		"SIGNING_KEY_PUBLIC": "PDS_SIGNING_KEY_PUBLIC_PLACEHOLDER",
+		"INITIAL_ACTIVE": "true"
+	},
+	"routes": [
+		{
+			"pattern": "DOMAIN_PLACEHOLDER",
+			"custom_domain": true
+		}
+	]
+}

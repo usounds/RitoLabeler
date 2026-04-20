@@ -135,7 +135,7 @@ const formatMultikey = (jwtAlg: string, keyBytes: Uint8Array): string => {
 	return "z" + ui8.toString(prefixed, "base58btc");
 };
 
-const compressPubkey = (curve: "p256" | "k256", keyBytes: Uint8Array): Uint8Array => {
+export const compressPubkey = (curve: "p256" | "k256", keyBytes: Uint8Array): Uint8Array => {
 	const hex = ui8.toString(keyBytes, "hex");
 	const p = curve === "p256" ? p256.Point.fromHex(hex) : k256.Point.fromHex(hex);
 	return p.toBytes(true);
@@ -146,3 +146,18 @@ const multibaseToBytes = (mb: string): Uint8Array => {
 	if (mb[0] === "u") return ui8.fromString(mb.slice(1), "base64url");
 	throw new Error(`Unsupported multibase: ${mb}`);
 };
+
+/**
+ * Derives a multibase public key (e.g. zQ3...) from a private key string.
+ */
+export function getMultibasePublicKey(privHex: string): string {
+    const privBytes = parsePrivateKey(privHex);
+    let pubKey: Uint8Array;
+    let alg: string;
+
+    // Default to K256 for ATProto PDS/Labeler
+    alg = SECP256K1_JWT_ALG;
+    pubKey = k256.getPublicKey(privBytes, true);
+
+    return formatMultikey(alg, pubKey);
+}

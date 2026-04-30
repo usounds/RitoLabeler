@@ -9,5 +9,9 @@
     "@noble/curves": "^2.2.0",
     "@noble/hashes": "^2.2.0",
     "uint8arrays": "^5.1.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usounds/RitoLabeler.git"
   }
 }

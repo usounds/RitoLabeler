@@ -37,5 +37,9 @@
     "@types/bcryptjs": "^2.4.6",
     "tsup": "^8.5.1",
     "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/usounds/RitoLabeler.git"
   }
 }

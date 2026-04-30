@@ -90,5 +90,7 @@ jobs:
         if: steps.version_check.outputs.changed == 'true'
         run: |
           VERSION=${{ steps.version_check.outputs.local }}
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git tag "${{ matrix.tag_prefix }}@${VERSION}"
           git push origin "${{ matrix.tag_prefix }}@${VERSION}"

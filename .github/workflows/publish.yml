@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - 'packages/cli/**'
-      - 'packages/core/**'
       - 'packages/labeler/**'
   workflow_dispatch:
 
@@ -27,9 +26,6 @@ jobs:
           - name: "@rito-blue/cli"
             dir: "packages/cli"
             tag_prefix: "cli"
-          - name: "@rito-blue/core"
-            dir: "packages/core"
-            tag_prefix: "core"
           - name: "@rito-blue/labeler"
             dir: "packages/labeler"
             tag_prefix: "labeler"

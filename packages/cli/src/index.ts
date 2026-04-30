@@ -33,7 +33,13 @@ program
   .version(APP_VERSION);
 
 const main = async () => {
-    const isProjectDir = await fs.access("wrangler.jsonc").then(() => true).catch(() => false);
+    let isProjectDir = false;
+    try {
+        const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
+        const pkg = await fs.readFile("package.json", "utf8").catch(() => "");
+        // Check if it's a Rito Labeler project (contains LABELER_DID and not the monorepo itself)
+        isProjectDir = wrangler.includes("LABELER_DID") && !pkg.includes("rito-labeler-monorepo");
+    } catch (e) {}
 
     if (!isProjectDir) {
         // --- NEW SETUP FLOW ---
@@ -125,7 +131,11 @@ const main = async () => {
             return;
         }
 
-        p.intro(`${color.bgCyan(color.black(` Labeler Management `))}`);
+        const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
+        const workerName = wrangler.match(/"name":\s*"([^"]+)"/)?.[1] || "unknown";
+
+        p.intro(`${color.bgCyan(color.black(` Labeler Management: ${workerName} `))}`);
+        p.log.info(`Directory: ${color.dim(process.cwd())}`);
         const action = await p.select({
             message: "What would you like to do?",
             options: [

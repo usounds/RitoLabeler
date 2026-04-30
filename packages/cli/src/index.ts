@@ -141,6 +141,7 @@ const main = async (cmd?: string) => {
             message: "What would you like to do?",
             options: [
                 { label: "Deploy to Cloudflare", value: "deploy", hint: "Syncs secrets and deploys worker" },
+                { label: "Verify Signatures", value: "check", hint: "Check labels from your endpoint" },
                 { label: "Update Account Configuration", value: "account", hint: "Update PLC/Service record" },
                 { label: "Exit", value: "exit" }
             ]
@@ -150,6 +151,7 @@ const main = async (cmd?: string) => {
 
         switch (action) {
             case "deploy": await runDeploy(); break;
+            case "check": await runCheck(); break;
             case "account": await runAccountUpdate(); break;
         }
     }
@@ -175,6 +177,10 @@ async function performAccountConfig(credentials: any) {
         
         const devVars = await fs.readFile(".dev.vars", "utf8");
         const signingKey = devVars.match(/LABELER_SIGNING_KEY="([^"]+)"/)?.[1];
+
+        if (signingKey) {
+            p.log.info(`Signing Public Key: ${color.cyan(getMultibasePublicKey(signingKey))}`);
+        }
         
         const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
         const domain = wrangler.match(/"pattern":\s*"([^"]+)"/)?.[1] || "";
@@ -269,6 +275,80 @@ async function runDeploy() {
     } catch (e: any) {
       s.stop(color.red("Deployment failed."));
       p.log.error(e.stderr?.toString() || e.message);
+    }
+}
+
+async function runCheck() {
+    p.intro(`${color.bgYellow(color.black(` Signature Verification `))}`);
+    const s = p.spinner();
+    try {
+        const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
+        const did = wrangler.match(/"LABELER_DID":\s*"([^"]+)"/)?.[1];
+        const domain = wrangler.match(/"pattern":\s*"([^"]+)"/)?.[1];
+        
+        if (!did || !domain) {
+            p.log.error("Could not find LABELER_DID or pattern in wrangler.jsonc");
+            return;
+        }
+
+        const endpoint = domain.startsWith("http") ? domain : `https://${domain}`;
+        s.start(`Fetching labels from ${endpoint}...`);
+        
+        const res = await fetch(`${endpoint}/xrpc/com.atproto.label.queryLabels?sources=${did}&limit=5`);
+        if (!res.ok) throw new Error(`Endpoint returned ${res.status}`);
+        const data = await res.json() as any;
+        const labels = data.labels || [];
+        
+        if (labels.length === 0) {
+            s.stop("No labels found on endpoint.");
+            p.log.warn("Tip: Emit a label from Ozone or your admin dashboard first.");
+            return;
+        }
+
+        s.message(`Found ${labels.length} labels. Resolving PLC public key...`);
+        const { resolveDidToKeyMaterial } = await import("../../core/src/crypto.js");
+        const { keyBytes } = await resolveDidToKeyMaterial(did, true);
+        
+        s.message("Verifying signatures...");
+        const { verifyLabelSignature } = await import("../../core/src/labels.js");
+        
+        let validCount = 0;
+        for (const label of labels) {
+            if (verifyLabelSignature(label, keyBytes)) {
+                validCount++;
+            }
+        }
+
+        s.stop(`Checked ${labels.length} labels.`);
+        if (validCount === labels.length) {
+            p.log.success(`${color.green("✔")} All ${labels.length} signatures are VALID against PLC key.`);
+        } else {
+            p.log.error(`${color.red("✖")} ${labels.length - validCount} out of ${labels.length} signatures are INVALID.`);
+            p.log.info("This usually means the LABELER_SIGNING_KEY used to sign labels does not match the key registered on PLC.");
+        }
+
+        // Also compare with local key if possible
+        try {
+            const devVars = await fs.readFile(".dev.vars", "utf8");
+            const localKey = devVars.match(/LABELER_SIGNING_KEY="([^"]+)"/)?.[1];
+            if (localKey) {
+                const { getMultibasePublicKey } = await import("../../core/src/crypto.js");
+                const { formatDidKey } = await import("../../core/src/crypto.js");
+                const plcKeyMb = await import("../../core/src/crypto.js").then(m => m.getMultibasePublicKey(ui8.toString(keyBytes, "hex")));
+                const localKeyMb = getMultibasePublicKey(localKey);
+                
+                if (plcKeyMb !== localKeyMb) {
+                    p.log.warn(`${color.yellow("⚠")} Key Mismatch Detected:`);
+                    p.log.info(`  PLC Registered Key: ${plcKeyMb}`);
+                    p.log.info(`  Local Signing Key:  ${localKeyMb}`);
+                    p.log.info("Run 'Update Account Configuration' to sync your keys.");
+                }
+            }
+        } catch (e) {}
+
+    } catch (e: any) {
+        s.stop("Verification failed.");
+        p.log.error(e.message);
     }
 }
 

@@ -1,7 +1,9 @@
 import { type Bytes, encode as cborEncode, fromBytes, toBytes } from "@atcute/cbor";
 import { isBytes } from "@atcute/lexicons/interfaces";
 import { isCanonicalResourceUri, isDid } from "@atcute/lexicons/syntax";
-import { k256Sign } from "./crypto.js";
+import { k256Sign, SECP256K1_JWT_ALG } from "./crypto.js";
+import { secp256k1 as k256 } from "@noble/curves/secp256k1.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import type { FormattedLabel, SignedLabel, UnsignedLabel } from "./types.js";
 import { excludeNullish } from "./util.js";
 
@@ -69,4 +71,18 @@ export function toSignedLabel(label: UnsignedLabel, signingKey: Uint8Array): Sig
 
 export function labelIsSigned<T extends UnsignedLabel>(label: T): label is T & SignedLabel {
 	return "sig" in label && (label as any).sig !== undefined;
+}
+export function verifyLabelSignature(label: FormattedLabel, pubKeyBytes: Uint8Array): boolean {
+	const { sig, ...unsigned } = label;
+	const unsignedLabel = formatLabelCbor(unsigned as any);
+	const bytes = cborEncode(unsignedLabel);
+	const digest = sha256(bytes);
+	const sigBytes = fromBytes(sig as any);
+
+	try {
+		return k256.verify(sigBytes, digest, pubKeyBytes, { lowS: true, prehash: false }) ||
+			   k256.verify(sigBytes, digest, pubKeyBytes, { lowS: false, prehash: false });
+	} catch (e) {
+		return false;
+	}
 }

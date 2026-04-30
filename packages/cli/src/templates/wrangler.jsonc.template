@@ -7,7 +7,6 @@
 	],
 	"durable_objects": {
 		"bindings": [
-			/*ACCOUNT_BINDING*/
 			{
 				"name": "SUBSCRIBERS",
 				"class_name": "LabelerSubscribers"
@@ -18,14 +17,12 @@
 		{
 			"tag": "v1",
 			"new_sqlite_classes": [
-				/*ACCOUNT_CLASS*/
 				"LabelerSubscribers"
 			]
 		}
 	],
-    /*R2_BUCKETS*/
 	"vars": {
-		"LABELER_DID": "DID_PLACEHOLDER"/*EXTRA_VARS*/
+		"LABELER_DID": "DID_PLACEHOLDER"
 	},
 	"routes": [
 		{

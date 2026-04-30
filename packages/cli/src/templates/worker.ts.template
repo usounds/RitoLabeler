@@ -1,7 +1,7 @@
-/*MODE_IMPORT*/
+import { createLabeler, LabelerSubscribers } from "@rito-blue/labeler";
 
-export { LabelerSubscribers/*MODE_EXPORT_DO*/ };
+export { LabelerSubscribers };
 
-/*MODE_INIT*/
+const labeler = createLabeler();
 
-export default /*MODE_DEFAULT*/;
+export default labeler;

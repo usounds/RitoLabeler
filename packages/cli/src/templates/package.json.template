@@ -2,16 +2,16 @@
 	"name": "my-rito-labeler",
 	"type": "module",
 	"scripts": {
+		"deploy": "labeler deploy",
 		"dev": "wrangler dev",
-		"deploy": "wrangler deploy"
+        "config": "labeler"
 	},
 	"dependencies": {
-		"@rito-blue/labeler": "workspace:*",
-        "CIRRUS_DEPENDENCY_PLACEHOLDER": "latest"
+		"@rito-blue/labeler": "latest"
 	},
 	"devDependencies": {
 		"wrangler": "^4.83.0",
 		"@cloudflare/workers-types": "^4.20260418.1",
-        "@rito-blue/cli": "workspace:*"
+        "@rito-blue/cli": "latest"
 	}
 }

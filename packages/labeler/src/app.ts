@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { LabelerSubscribers } from "./subscribers.js";
-import { verifyJwt } from "../../cli/src/core/crypto.js";
+import { verifyJwt } from "../../core/src/crypto.js";
 import { XRPCError } from "@atcute/xrpc-server";
 
 export interface LabelerEnv {
@@ -39,12 +39,18 @@ export function createLabeler() {
 
     // --- Auth Middleware Helper ---
     async function getAuthenticatedDid(c: any, lxm: string): Promise<string> {
+        console.log(`[App Debug] Authenticating for lxm: ${lxm}`);
         const authHeader = c.req.header("Authorization");
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        console.log(`[App Debug] Auth Header: ${authHeader?.slice(0, 20)}...`);
+
+        if (!authHeader || (!authHeader.startsWith("Bearer ") && !authHeader.startsWith("DPoP "))) {
+            console.log(`[App Debug] Invalid or missing Auth header`);
             throw new XRPCError({ status: 401, error: "AuthRequired", description: "Authorization header is required" });
         }
-        const token = authHeader.slice(7);
+        const token = authHeader.replace(/^(Bearer|DPoP) /i, "");
+        console.log(`[App Debug] Verifying JWT...`);
         const payload = await verifyJwt(token, c.env.LABELER_DID, lxm);
+        console.log(`[App Debug] Verified: ${payload.iss}`);
         return payload.iss;
     }
 

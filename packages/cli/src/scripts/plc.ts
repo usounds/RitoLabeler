@@ -1,7 +1,7 @@
 import type { ComAtprotoIdentitySignPlcOperation } from "@atcute/atproto";
 import { secp256k1 as k256 } from "@noble/curves/secp256k1.js";
 import * as ui8 from "uint8arrays";
-import { formatDidKey, parsePrivateKey, SECP256K1_JWT_ALG } from "../core/crypto.js";
+import { formatDidKey, parsePrivateKey, SECP256K1_JWT_ALG } from "../../../core/src/crypto.js";
 import { loginAgent, LoginCredentials } from "./util.js";
 
 /** Options for the {@link plcSetupLabeler} function. */
@@ -97,13 +97,17 @@ export async function plcSetupLabeler(options: PlcSetupLabelerOptions) {
 	});
 
 	if (!plcOp.ok) {
-		throw new Error("Failed to sign plc operation");
+		throw new Error(`Failed to sign plc operation: ${plcOp.status} ${(plcOp.data as any)?.message || ""}`);
 	}
 
-	await agent.post("com.atproto.identity.submitPlcOperation", {
+	const submitOp = await agent.post("com.atproto.identity.submitPlcOperation", {
 		as: null,
 		input: { operation: plcOp.data.operation },
 	});
+
+    if (!submitOp.ok) {
+        throw new Error(`Failed to submit plc operation: ${submitOp.status} ${(submitOp.data as any)?.message || ""}`);
+    }
 
     return { privateKey, operation };
 }

@@ -7,8 +7,9 @@ import * as fs from "node:fs/promises";
 import { execSync } from "node:child_process";
 import * as ui8 from "uint8arrays";
 import crypto from "node:crypto";
+import path from "node:path";
 import bcrypt from "bcryptjs";
-import { getMultibasePublicKey } from "./core/crypto.js";
+import { getMultibasePublicKey } from "../../core/src/crypto.js";
 
 // @ts-ignore
 import WRANGLER_JSONC_TEMPLATE from "./templates/wrangler.jsonc.template";
@@ -27,289 +28,240 @@ function cancel(message = "Operation cancelled.") {
 const program = new Command();
 
 program
-  .name("rito-labeler")
+  .name("cli")
   .description("CLI to manage and deploy your Cloudflare Labeler")
   .version(APP_VERSION);
 
-program
-  .command("setup")
-  .description("Initialize or switch labeler configuration mode")
-  .action(async () => {
-    // Safety check: Don't run setup in the monorepo root
-    const isRoot = await fs.access("pnpm-workspace.yaml").then(() => true).catch(() => false);
-    if (isRoot) {
-        p.log.error(color.red("You are in the project root. Please create a new directory for your deployment or move into an existing one before running setup."));
-        process.exit(1);
-    }
+const main = async () => {
+    const isProjectDir = await fs.access("wrangler.jsonc").then(() => true).catch(() => false);
 
-    p.intro(`${color.bgCyan(color.black(` Rito Labeler v${APP_VERSION} Setup `))}`);
+    if (!isProjectDir) {
+        // --- NEW SETUP FLOW ---
+        p.intro(`${color.bgCyan(color.black(` New Labeler Setup `))}`);
 
-    // 1. Detect existing configuration
-    const wranglerFile = await fs.access("wrangler.jsonc").then(() => "wrangler.jsonc").catch(() => 
-        fs.access("wrangler.json").then(() => "wrangler.json").catch(() => null)
-    );
-    
-    let existingConfig: any = {};
-    if (wranglerFile) {
-        try {
-            const content = await fs.readFile(wranglerFile, "utf8");
-            // Basic regex extraction to avoid complex JSONC parsing
-            existingConfig.did = content.match(/"LABELER_DID":\s*"([^"]+)"/)?.[1];
-            existingConfig.domain = content.match(/"pattern":\s*"([^"]+)"/)?.[1];
-            existingConfig.isIntegrated = content.includes("AccountDurableObject");
-            p.note(
-                `Current Mode: ${existingConfig.isIntegrated ? color.blue('Integrated') : color.green('Standalone')}\n` +
-                `Domain: ${existingConfig.domain || 'Not set'}\n` +
-                `DID: ${existingConfig.did || 'Not set'}`,
-                "Existing configuration detected"
-            );
-        } catch (e) {}
-    }
-
-    // 2. Choose Mode
-    const modeRes = await p.select({
-        message: "Choose your deployment mode:",
-        options: [
-            { label: "Integrated (PDS + Labeler)", value: "integrated", hint: "All-in-one stack, great for private use" },
-            { label: "Standalone (Labeler Only)", value: "standalone", hint: "Use with an existing Bluesky account/PDS" }
-        ],
-        initialValue: existingConfig.isIntegrated ? "integrated" : "standalone"
-    });
-
-    if (isCancel(modeRes)) cancel();
-    const mode = modeRes as string;
-    const isIntegrated = mode === "integrated";
-
-    // 3. Confirm transition
-    if (wranglerFile && isIntegrated !== existingConfig.isIntegrated) {
-        const confirm = await p.confirm({
-            message: `Switch to ${isIntegrated ? 'Integrated' : 'Standalone'} mode? This will rewrite configuration files.`,
-            initialValue: true
-        });
-        if (isCancel(confirm) || !confirm) cancel();
-    }
-
-    // 4. Gather Info
-    let domain = "";
-    let labelerDid = "";
-    let pdsPassword = "";
-
-    if (isIntegrated) {
-        const info = await p.group({
-            domain: () => p.text({
-                message: "Labeler Account Domain (e.g. labeler.your.domain):",
-                initialValue: existingConfig.domain,
-                placeholder: "labeler.example.com",
-                validate: (v) => (v && v.includes(".")) ? undefined : "Invalid domain"
-            }),
-            password: () => p.password({
-                message: "Set Account Password (for logging in to apps):",
-                validate: (v) => (v && v.length >= 8) ? undefined : "Password must be at least 8 characters"
-            })
-        });
-        if (isCancel(info)) cancel();
-        domain = info.domain as string;
-        labelerDid = `did:web:${domain}`;
-        pdsPassword = info.password as string;
-    } else {
-        const handleRes = await p.text({
-            message: "Your Bluesky Handle (e.g. alice.bsky.social):",
-            placeholder: "alice.bsky.social",
+        const handle = await p.text({
+            message: "Labeler Handle (e.g. labeler.bsky.social):",
+            placeholder: "labeler.bsky.social",
             validate: (v) => v ? undefined : "Handle is required"
         });
-        if (isCancel(handleRes)) cancel();
-        const handle = handleRes as string;
+        if (isCancel(handle)) cancel();
 
-        const domainRes = await p.text({
-            message: "Deployment Domain (where your worker will live):",
-            initialValue: existingConfig.domain,
+        const rs = p.spinner();
+        rs.start("Resolving account identity...");
+        let did = "";
+        let pds = "";
+        try {
+            const resolved = await resolvePdsFromIdentifier(handle as string);
+            did = resolved.did;
+            pds = resolved.pds;
+            rs.stop(`Resolved: ${color.cyan(did)} on ${color.dim(pds)}`);
+        } catch (e) {
+            rs.stop(color.red("Failed to resolve account."));
+            cancel();
+        }
+
+        const domain = await p.text({
+            message: "Labeler Endpoint Domain (e.g. labeler.example.com):",
             placeholder: "labeler.example.com",
             validate: (v) => (v && v.includes(".")) ? undefined : "Invalid domain"
         });
-        if (isCancel(domainRes)) cancel();
-        domain = domainRes as string;
+        if (isCancel(domain)) cancel();
 
-        const rs = p.spinner();
-        rs.start(`Resolving DID for ${color.cyan(handle)}...`);
-        try {
-            const { resolvePdsFromIdentifier } = await import("./scripts/util.js");
-            const resolved = await resolvePdsFromIdentifier(handle);
-            labelerDid = resolved.did;
-            rs.stop(`Resolved DID: ${color.dim(labelerDid)}`);
-        } catch (e) {
-            rs.stop(color.red("Failed to resolve handle. Please check the handle name."), 1);
-            cancel("Identity resolution failed.");
+        const password = await p.password({
+            message: "Master Password:",
+            validate: (v) => v ? undefined : "Password is required"
+        });
+        if (isCancel(password)) cancel();
+
+        const projectDir = await p.text({
+            message: "Project directory name (to be created on this PC):",
+            initialValue: (domain as string).split(".")[0],
+            validate: (v) => v ? undefined : "Directory name is required"
+        });
+        if (isCancel(projectDir)) cancel();
+
+        const s = p.spinner();
+        s.start("Generating project files...");
+        const projectRoot = path.join(process.cwd(), projectDir as string);
+        await fs.mkdir(path.join(projectRoot, "src"), { recursive: true });
+
+        const priv = ui8.toString(crypto.randomBytes(32), "hex");
+        const workerName = `labeler-${(domain as string).split(".")[0]}`;
+        
+        let wranglerRaw = WRANGLER_JSONC_TEMPLATE
+            .replace(/"name":\s*"rito-labeler"/, `"name": "${workerName}"`)
+            .replace(/DID_PLACEHOLDER/g, did)
+            .replace(/DOMAIN_PLACEHOLDER/g, domain as string);
+
+        await fs.writeFile(path.join(projectRoot, ".dev.vars"), `LABELER_DID="${did}"\nLABELER_SIGNING_KEY="${priv}"\n`);
+        await fs.writeFile(path.join(projectRoot, "package.json"), PACKAGE_JSON_TEMPLATE_STR.replace(/NAME_PLACEHOLDER/g, workerName));
+        await fs.writeFile(path.join(projectRoot, "wrangler.jsonc"), wranglerRaw);
+        await fs.writeFile(path.join(projectRoot, "src/index.ts"), WORKER_TEMPLATE);
+        s.stop("Project files created!");
+
+        p.log.step("Files created successfully.");
+
+        // Proceed to account configuration automatically since we have the password
+        process.chdir(projectRoot);
+        await performAccountConfig({ identifier: handle, password, did, pds });
+
+        const next = `Next steps:\n\n  1. ${color.cyan(`cd ${projectDir as string}`)}\n  2. ${color.cyan('pnpm install')}\n  3. ${color.cyan('pnpm run deploy')} (To go live!)`;
+        p.outro(`${color.green('✔')} Setup complete!\n\n${next}`);
+
+    } else {
+        // --- MANAGEMENT FLOW ---
+        const cmd = process.argv[2]; 
+        
+        if (cmd === "deploy") {
+            await runDeploy();
+            return;
+        }
+        if (cmd === "account") {
+            await runAccountUpdate();
+            return;
+        }
+        if (cmd === "apply") {
+            await runApply();
+            return;
+        }
+
+        p.intro(`${color.bgCyan(color.black(` Labeler Management `))}`);
+        const action = await p.select({
+            message: "What would you like to do?",
+            options: [
+                { label: "Deploy to Cloudflare", value: "deploy", hint: "Syncs secrets and deploys worker" },
+                { label: "Update Account Configuration", value: "account", hint: "Update PLC/Service record" },
+                { label: "Exit", value: "exit" }
+            ]
+        });
+
+        if (isCancel(action) || action === "exit") cancel();
+
+        switch (action) {
+            case "deploy": await runDeploy(); break;
+            case "account": await runAccountUpdate(); break;
         }
     }
+};
 
-    // New Step: Confirm Worker Name
-    const subdomain = domain.split(".")[0] || "custom";
-    const workerNameRes = await p.text({
-        message: "Confirm Worker Name (this will be the name in Cloudflare):",
-        initialValue: `my-labeler-${subdomain}`,
-        validate: (v) => v.length > 0 ? undefined : "Name is required"
+async function performAccountConfig(credentials: any) {
+    try {
+        const ts = p.spinner();
+        ts.start("Requesting PLC token (Check your email)...");
+        const { plcRequestToken } = await import("./scripts/plc.js");
+        await plcRequestToken(credentials);
+        ts.stop("Token requested!");
+        
+        const token = await p.text({
+          message: "Enter the PLC token from your email:",
+          validate: (v) => v ? undefined : "Required"
+        });
+        if (isCancel(token)) return;
+
+        const us = p.spinner();
+        us.start("Updating identity on PLC...");
+        const { plcSetupLabeler } = await import("./scripts/plc.js");
+        
+        const devVars = await fs.readFile(".dev.vars", "utf8");
+        const signingKey = devVars.match(/LABELER_SIGNING_KEY="([^"]+)"/)?.[1];
+        
+        const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
+        const domain = wrangler.match(/"pattern":\s*"([^"]+)"/)?.[1] || "";
+        const endpoint = domain.startsWith("http") ? domain : `https://${domain}`;
+
+        await plcSetupLabeler({
+            ...credentials,
+            plcToken: token as string,
+            endpoint,
+            privateKey: signingKey,
+            overwriteExistingKey: true
+        });
+        us.stop("Identity updated on PLC!");
+
+        const ds = p.spinner();
+        ds.start("Declaring service on Bluesky...");
+        const { declareLabeler } = await import("./scripts/declareLabeler.js");
+        await declareLabeler(credentials, [], true);
+        ds.stop("Service declared on Bluesky!");
+
+        p.log.success(`${color.green("✔")} Account configuration successful.`);
+    } catch (e: any) {
+        p.log.error(`Configuration failed: ${e.message}`);
+    }
+}
+
+async function runAccountUpdate() {
+    p.intro(`${color.bgCyan(color.black(` Account Configuration `))}`);
+    
+    // Try to pre-fill
+    let initialIdentifier = "";
+    try {
+        const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
+        initialIdentifier = wrangler.match(/"LABELER_DID":\s*"([^"]+)"/)?.[1] || "";
+    } catch (e) {}
+
+    const handle = await p.text({
+      message: "Labeler Handle or DID:",
+      initialValue: initialIdentifier,
+      validate: (v) => v ? undefined : "Required"
     });
-    if (isCancel(workerNameRes)) cancel();
-    const workerName = workerNameRes as string;
+    if (isCancel(handle)) return;
 
-    const s = p.spinner();
-    s.start(`Re-configuring project for ${mode} mode...`);
+    const password = await p.password({
+      message: "Master Password:",
+      validate: (v) => v ? undefined : "Required"
+    });
+    if (isCancel(password)) return;
 
-    await fs.mkdir("src", { recursive: true });
+    const rs = p.spinner();
+    rs.start("Resolving...");
+    const resolved = await resolvePdsFromIdentifier(handle as string);
+    rs.stop(`Resolved: ${color.cyan(resolved.did)}`);
 
-    let wranglerRaw = WRANGLER_JSONC_TEMPLATE;
-    let packageRaw = PACKAGE_JSON_TEMPLATE_STR;
-    let workerRaw = WORKER_TEMPLATE;
+    await performAccountConfig({ identifier: handle, password, did: resolved.did, pds: resolved.pds });
+}
 
-    let pdsPub = "";
-
-    if (isIntegrated) {
-        packageRaw = packageRaw.replace('"CIRRUS_DEPENDENCY_PLACEHOLDER": "latest"', '"@getcirrus/pds": "latest"');
-        workerRaw = workerRaw.replace('/*MODE_IMPORT*/', 'import pds, { AccountDurableObject } from "@getcirrus/pds";\nimport { integrateLabeler, LabelerSubscribers } from "@rito-blue/labeler";');
-        workerRaw = workerRaw.replace('/*MODE_EXPORT_DO*/', ', AccountDurableObject');
-        workerRaw = workerRaw.replace('/*MODE_INIT*/', 'const stack = integrateLabeler(pds);');
-        workerRaw = workerRaw.replace('/*MODE_DEFAULT*/', 'stack');
-        
-        wranglerRaw = wranglerRaw.replace('/*ACCOUNT_BINDING*/', '{\n\t\t\t\t"name": "ACCOUNT",\n\t\t\t\t"class_name": "AccountDurableObject"\n\t\t\t},');
-        wranglerRaw = wranglerRaw.replace('/*ACCOUNT_CLASS*/', '"AccountDurableObject",');
-        wranglerRaw = wranglerRaw.replace('/*R2_BUCKETS*/', '"r2_buckets": [\n\t\t{\n\t\t\t"binding": "BLOBS",\n\t\t\t"bucket_name": "pds-blobs"\n\t\t}\n\t],');
-        wranglerRaw = wranglerRaw.replace('/*EXTRA_VARS*/', ',\n\t\t"PDS_HOSTNAME": "DOMAIN_PLACEHOLDER",\n\t\t"DID": "DID_PLACEHOLDER",\n\t\t"HANDLE": "HANDLE_PLACEHOLDER",\n\t\t"SIGNING_KEY_PUBLIC": "SIGNING_KEY_PUBLIC_PLACEHOLDER",\n\t\t"INITIAL_ACTIVE": "true"');
-        
-        // PDS Signing Key
-        const pdsPriv = ui8.toString(crypto.randomBytes(32), "hex");
-        pdsPub = getMultibasePublicKey(pdsPriv);
-
-        if (pdsPassword) {
-            const labelerPriv = ui8.toString(crypto.randomBytes(32), "hex");
-            const hash = await bcrypt.hash(pdsPassword, 10);
-            const secret = crypto.randomBytes(32).toString("base64url");
-            const auth = crypto.randomBytes(32).toString("hex");
-            const vars = [
-                `SIGNING_KEY="${pdsPriv}"`,
-                `LABELER_SIGNING_KEY="${labelerPriv}"`,
-                `PASSWORD_HASH="${hash}"`,
-                `JWT_SECRET="${secret}"`,
-                `AUTH_TOKEN="${auth}"`
-            ].join("\n");
-            await fs.writeFile(".dev.vars", vars);
-            p.log.info("→ Generated separate PDS and Labeler keys in .dev.vars");
-        }
-    } else {
-        packageRaw = packageRaw.replace(',\n        "CIRRUS_DEPENDENCY_PLACEHOLDER": "latest"', '');
-        workerRaw = workerRaw.replace('/*MODE_IMPORT*/', 'import { createLabeler, LabelerSubscribers } from "@rito-blue/labeler";');
-        workerRaw = workerRaw.replace('/*MODE_EXPORT_DO*/', '');
-        workerRaw = workerRaw.replace('/*MODE_INIT*/', 'const labeler = createLabeler();');
-        workerRaw = workerRaw.replace('/*MODE_DEFAULT*/', 'labeler');
-
-        wranglerRaw = wranglerRaw.replace('/*ACCOUNT_BINDING*/', '');
-        wranglerRaw = wranglerRaw.replace('/*ACCOUNT_CLASS*/', '');
-        wranglerRaw = wranglerRaw.replace('/*R2_BUCKETS*/', '');
-        wranglerRaw = wranglerRaw.replace('/*EXTRA_VARS*/', '');
-
-        const hasVars = await fs.access(".dev.vars").then(() => true).catch(() => false);
-        if (!hasVars) {
-            const priv = ui8.toString(crypto.randomBytes(32), "hex");
-            await fs.writeFile(".dev.vars", `LABELER_SIGNING_KEY="${priv}"\n`);
-        }
-    }
-
-    // FINAL VALUE REPLACEMENTS
-    wranglerRaw = wranglerRaw.replace(/"name":\s*"rito-labeler"/, `"name": "${workerName}"`);
-    wranglerRaw = wranglerRaw.replace(/DID_PLACEHOLDER/g, labelerDid);
-    wranglerRaw = wranglerRaw.replace(/DOMAIN_PLACEHOLDER/g, domain);
-    wranglerRaw = wranglerRaw.replace(/HANDLE_PLACEHOLDER/g, domain);
-    if (pdsPub) {
-        wranglerRaw = wranglerRaw.replace(/SIGNING_KEY_PUBLIC_PLACEHOLDER/g, pdsPub);
-    }
-
-    await fs.writeFile("package.json", packageRaw);
-    await fs.writeFile("wrangler.jsonc", wranglerRaw);
-    await fs.writeFile("src/index.ts", workerRaw);
-
-    s.stop(`Project updated for ${color.bold(mode)} mode.`);
-    
-    let nextSteps = `Next steps:\n\n  1. ${color.cyan('pnpm install')}\n  2. Set your secrets (required for first deploy):\n`;
-    if (isIntegrated) {
-        nextSteps += `     ${color.dim('cat .dev.vars')} (to see your keys, then manually set them with:)\n`;
-        nextSteps += `     ${color.dim('npx wrangler secret put LABELER_SIGNING_KEY')}\n`;
-        nextSteps += `     ${color.dim('npx wrangler secret put SIGNING_KEY')}\n`;
-        nextSteps += `     ${color.dim('npx wrangler secret put AUTH_TOKEN')}\n`;
-        nextSteps += `     ... and others from .dev.vars\n`;
-    } else {
-        nextSteps += `     ${color.dim('npx wrangler secret put LABELER_SIGNING_KEY')}\n`;
-    }
-    nextSteps += `  3. ${color.cyan('pnpm run deploy')}`;
-
-    p.outro(`${color.green('✔')} Setup complete!\n\n${nextSteps}`);
-  });
-
-program
-  .command("deploy")
-  .description("Deploy the labeler to Cloudflare Workers")
-  .option("--setup-secrets", "Re-upload all secrets from .dev.vars before deploying", false)
-  .action(async (options) => {
-    p.intro(`${color.bgBlue(color.black(" Deployment "))}`);
-    
+async function runApply() {
     try {
       const devVars = await fs.readFile(".dev.vars", "utf8");
-      const getVar = (name: string) => {
-        const match = devVars.match(new RegExp(`${name}="([^"]+)"`));
-        return match ? match[1] : null;
-      };
+      const secrets: { [key: string]: string } = {};
+      devVars.split("\n").forEach(line => {
+        const m = line.match(/^([A-Z_]+)=["']?([^"']+)["']?$/);
+        if (m) secrets[m[1]] = m[2];
+      });
 
-      const secrets: Record<string, string | null> = {
-        SIGNING_KEY: getVar("SIGNING_KEY"),
-        LABELER_SIGNING_KEY: getVar("LABELER_SIGNING_KEY"),
-        PASSWORD_HASH: getVar("PASSWORD_HASH"),
-        JWT_SECRET: getVar("JWT_SECRET"),
-        AUTH_TOKEN: getVar("AUTH_TOKEN"),
-      };
-
-      if (!secrets.LABELER_SIGNING_KEY) {
-        throw new Error("LABELER_SIGNING_KEY not found in .dev.vars. Run setup first.");
-      }
-      
-      if (options.setupSecrets) {
-          p.log.step("Uploading secrets to Cloudflare...");
-          for (const [key, value] of Object.entries(secrets)) {
-            if (!value) continue;
-            try {
-              execSync(`npx wrangler secret put ${key}`, { input: value, stdio: ["pipe", "ignore", "ignore"] });
-              p.log.success(`Secret ${color.dim(key)} uploaded.`);
-            } catch (e) {
-              p.log.warn(`Failed to set ${key}.`);
-            }
-          }
-      } else {
-          p.log.info(color.dim("Skipping secrets setup. Use --setup-secrets if this is your first deploy or if you changed the worker name."));
-      }
+      if (Object.keys(secrets).length === 0) return;
 
       const s = p.spinner();
-      s.start("Deploying to Cloudflare Workers...");
-      try {
-        // We don't use inherit here to capture errors better
-        execSync("npx wrangler deploy", { stdio: ["ignore", "inherit", "pipe"] });
-        s.stop("Deployment successful!");
-      } catch (e: any) {
-        const errorLog = e.stderr?.toString() || e.message || "";
-        s.stop(color.red("Deployment failed."));
-        
-        if (errorLog.includes("Missing required environment variable")) {
-            p.log.error(color.yellow("\nMissing Secrets detected!"));
-            p.log.message("This usually happens on the first deploy to a new worker name.");
-            p.log.message(`Please run: ${color.cyan('pnpm run deploy -- --setup-secrets')}`);
-        } else {
-            console.error(color.dim(errorLog));
-        }
-        process.exit(1);
+      s.start("Syncing secrets to Cloudflare...");
+      let count = 0;
+      for (const [key, value] of Object.entries(secrets)) {
+        try {
+            execSync(`npx wrangler secret put ${key}`, { input: value, stdio: ["pipe", "ignore", "ignore"] });
+            count++;
+        } catch (e) {}
       }
-      
-      p.outro(`${color.green('✔')} Your Rito Stack is live!`);
+      s.stop(`Synced ${count} secrets.`);
+    } catch (e) {}
+}
+
+async function runDeploy() {
+    p.intro(`${color.bgBlue(color.black(` Deployment `))}`);
+    await runApply(); // Always sync secrets before deploy
+    
+    const s = p.spinner();
+    s.start("Deploying to Cloudflare Workers...");
+    try {
+      execSync("npx wrangler deploy", { stdio: ["ignore", "inherit", "pipe"] });
+      s.stop("Deployment successful!");
+      p.outro(`${color.green("✔")} Your labeler is live!`);
     } catch (e: any) {
-      p.log.error(e.message);
-      p.outro(color.red("Deployment aborted."));
+      s.stop(color.red("Deployment failed."));
+      p.log.error(e.stderr?.toString() || e.message);
     }
-  });
+}
+
+program.action(main);
 
 program.parse();
 

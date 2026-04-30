@@ -20,9 +20,15 @@ export async function resolveDidToKeyMaterial(did: string, forceRefresh?: boolea
 	}
 
 	const url = `https://slingshot.microcosm.blue/xrpc/com.bad-example.identity.resolveMiniDoc?identifier=${did}`;
+	console.log(`[Crypto Debug] Resolving ${did} via Slingshot: ${url}`);
 	const res = await fetch(url);
-	if (!res.ok) throw new Error(`Failed to resolve DID ${did} via mini-doc: ${res.status}`);
+	if (!res.ok) {
+        const errText = await res.text();
+        console.error(`[Crypto Debug] Slingshot failed for ${did}: ${res.status} ${errText}`);
+        throw new Error(`Failed to resolve DID ${did} via mini-doc: ${res.status}`);
+    }
 	const doc = await res.json() as any;
+    console.log(`[Crypto Debug] Slingshot resolved ${did} OK`);
 
 	if (!doc.signing_key) {
 		throw new Error(`Could not find signing_key in mini-doc for ${did}`);

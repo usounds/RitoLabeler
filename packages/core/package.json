@@ -1,0 +1,13 @@
+{
+  "name": "@rito-blue/core",
+  "version": "0.0.1-beta.1",
+  "type": "module",
+  "dependencies": {
+    "@atcute/cbor": "^2.3.2",
+    "@atcute/lexicons": "^1.3.0",
+    "@atcute/xrpc-server": "^0.1.12",
+    "@noble/curves": "^2.2.0",
+    "@noble/hashes": "^2.2.0",
+    "uint8arrays": "^5.1.1"
+  }
+}

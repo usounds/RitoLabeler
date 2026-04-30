@@ -1,9 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { createLabeler } from "../app.js";
 import { XRPCError } from "@atcute/xrpc-server";
-import * as crypto from "../../../cli/src/core/crypto.js";
+import * as crypto from "../../../core/src/crypto.js";
 
-vi.mock("../../../cli/src/core/crypto.js", async (importOriginal) => {
+vi.mock("../../../core/src/crypto.js", async (importOriginal) => {
 	const mod = await importOriginal<any>();
 	return {
 		...mod,

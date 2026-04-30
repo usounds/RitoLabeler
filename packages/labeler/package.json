@@ -1,15 +1,11 @@
 {
   "name": "@rito-blue/labeler",
-  "version": "0.0.5-beta.4",
+  "version": "0.0.5-beta.6",
   "type": "module",
   "description": "Lightweight Bluesky labeler server for Cloudflare Workers.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": {
-    "rito-labeler": "./dist/cli.js",
-    "labeler": "./dist/cli.js"
-  },
   "files": [
     "dist"
   ],

@@ -5,7 +5,9 @@ on:
     branches:
       - main
     paths:
-      - 'packages/atpassport-client/**'
+      - 'packages/cli/**'
+      - 'packages/core/**'
+      - 'packages/labeler/**'
   workflow_dispatch:
 
 concurrency:
@@ -18,6 +20,20 @@ jobs:
     permissions:
       contents: write # To create Git tags
       id-token: write # For Trusted Publisher (OIDC)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "@rito-blue/cli"
+            dir: "packages/cli"
+            tag_prefix: "cli"
+          - name: "@rito-blue/core"
+            dir: "packages/core"
+            tag_prefix: "core"
+          - name: "@rito-blue/labeler"
+            dir: "packages/labeler"
+            tag_prefix: "labeler"
+    
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -25,8 +41,8 @@ jobs:
       - name: Check if version changed
         id: version_check
         run: |
-          LOCAL_VERSION=$(node -p "require('./packages/atpassport-client/package.json').version")
-          NPM_VERSION=$(npm view @atpassport/client version 2>/dev/null || echo "0.0.0")
+          LOCAL_VERSION=$(node -p "require('./${{ matrix.dir }}/package.json').version")
+          NPM_VERSION=$(npm view ${{ matrix.name }} version 2>/dev/null || echo "0.0.0")
           echo "local=$LOCAL_VERSION" >> $GITHUB_OUTPUT
           echo "npm=$NPM_VERSION" >> $GITHUB_OUTPUT
           if [ "$LOCAL_VERSION" != "$NPM_VERSION" ]; then
@@ -51,15 +67,23 @@ jobs:
         if: steps.version_check.outputs.changed == 'true'
         run: pnpm install --frozen-lockfile
 
-      - name: Build and publish
+      - name: Build
         if: steps.version_check.outputs.changed == 'true'
         run: |
-          pnpm --filter "@atpassport/client" build
-          pnpm --filter "@atpassport/client" publish --access public --no-git-checks --provenance
+          # Build if build script exists
+          if node -p "require('./${{ matrix.dir }}/package.json').scripts?.build ? 'true' : 'false'" | grep -q "true"; then
+            pnpm --filter "${{ matrix.name }}" build
+          fi
+
+      - name: Publish
+        if: steps.version_check.outputs.changed == 'true'
+        run: |
+          cd ${{ matrix.dir }}
+          pnpm publish --access public --no-git-checks --provenance
 
       - name: Create Git tag
         if: steps.version_check.outputs.changed == 'true'
         run: |
           VERSION=${{ steps.version_check.outputs.local }}
-          git tag "client@${VERSION}"
-          git push origin "client@${VERSION}"
+          git tag "${{ matrix.tag_prefix }}@${VERSION}"
+          git push origin "${{ matrix.tag_prefix }}@${VERSION}"

@@ -6,7 +6,7 @@
     "strict": true,
     "skipLibCheck": true,
     "composite": true,
-    "ignoreDeprecations": "5.0"
+    "ignoreDeprecations": "6.0"
   },
   "files": [],
   "references": [

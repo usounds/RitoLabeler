@@ -30,9 +30,12 @@ const program = new Command();
 program
   .name("cli")
   .description("CLI to manage and deploy your Cloudflare Labeler")
-  .version(APP_VERSION);
+  .version(APP_VERSION)
+  .argument("[command]", "Command to run (setup, deploy, account, apply)");
 
-const main = async () => {
+program.action((cmd) => main(cmd));
+
+const main = async (cmd?: string) => {
     let isProjectDir = false;
     try {
         const wrangler = await fs.readFile("wrangler.jsonc", "utf8");
@@ -116,8 +119,6 @@ const main = async () => {
 
     } else {
         // --- MANAGEMENT FLOW ---
-        const cmd = process.argv[2]; 
-        
         if (cmd === "deploy") {
             await runDeploy();
             return;

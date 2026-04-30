@@ -306,9 +306,30 @@ async function runCheck() {
         }
 
         s.message(`Found ${labels.length} labels. Resolving PLC public key...`);
-        const { resolveDidToKeyMaterial } = await import("../../core/src/crypto.js");
+        const { resolveDidToKeyMaterial, getMultibasePublicKey } = await import("../../core/src/crypto.js");
         const { keyBytes } = await resolveDidToKeyMaterial(did, true);
+        const plcKeyMb = getMultibasePublicKey(ui8.toString(keyBytes, "hex"));
         
+        p.log.info(`PLC Registered Key: ${color.cyan(plcKeyMb)}`);
+
+        // Compare with local key
+        try {
+            const devVars = await fs.readFile(".dev.vars", "utf8");
+            const localKey = devVars.match(/LABELER_SIGNING_KEY="([^"]+)"/)?.[1];
+            if (localKey) {
+                const localKeyMb = getMultibasePublicKey(localKey);
+                p.log.info(`Local Signing Key:  ${color.yellow(localKeyMb)}`);
+                
+                if (plcKeyMb !== localKeyMb) {
+                    p.log.warn(`${color.red("⚠")} Key Mismatch! Your local key does not match PLC.`);
+                } else {
+                    p.log.success(`${color.green("✔")} Keys match! Checking signature validity...`);
+                }
+            }
+        } catch (e) {
+            p.log.warn("Could not read .dev.vars to compare keys.");
+        }
+
         s.message("Verifying signatures...");
         const { verifyLabelSignature } = await import("../../core/src/labels.js");
         
@@ -326,25 +347,6 @@ async function runCheck() {
             p.log.error(`${color.red("✖")} ${labels.length - validCount} out of ${labels.length} signatures are INVALID.`);
             p.log.info("This usually means the LABELER_SIGNING_KEY used to sign labels does not match the key registered on PLC.");
         }
-
-        // Also compare with local key if possible
-        try {
-            const devVars = await fs.readFile(".dev.vars", "utf8");
-            const localKey = devVars.match(/LABELER_SIGNING_KEY="([^"]+)"/)?.[1];
-            if (localKey) {
-                const { getMultibasePublicKey } = await import("../../core/src/crypto.js");
-                const { formatDidKey } = await import("../../core/src/crypto.js");
-                const plcKeyMb = await import("../../core/src/crypto.js").then(m => m.getMultibasePublicKey(ui8.toString(keyBytes, "hex")));
-                const localKeyMb = getMultibasePublicKey(localKey);
-                
-                if (plcKeyMb !== localKeyMb) {
-                    p.log.warn(`${color.yellow("⚠")} Key Mismatch Detected:`);
-                    p.log.info(`  PLC Registered Key: ${plcKeyMb}`);
-                    p.log.info(`  Local Signing Key:  ${localKeyMb}`);
-                    p.log.info("Run 'Update Account Configuration' to sync your keys.");
-                }
-            }
-        } catch (e) {}
 
     } catch (e: any) {
         s.stop("Verification failed.");

@@ -1,6 +1,6 @@
 {
   "name": "@rito-blue/cli",
-  "version": "0.0.1-beta.5",
+  "version": "0.0.1-beta.6",
   "type": "module",
   "bin": {
     "cli": "./dist/index.js",

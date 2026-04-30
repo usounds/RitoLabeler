@@ -79,7 +79,16 @@ jobs:
         if: steps.version_check.outputs.changed == 'true'
         run: |
           cd ${{ matrix.dir }}
-          pnpm publish --access public --no-git-checks --provenance
+          VERSION=${{ steps.version_check.outputs.local }}
+          if [[ $VERSION == *"-"* ]]; then
+            # Extract tag name from version string (e.g., "0.0.1-beta.1" -> "beta")
+            # If extraction fails or version is just "0.0.1-1", fallback to "next"
+            TAG=$(echo "$VERSION" | sed -E 's/.*-([a-zA-Z]+).*/\1/' | tr '[:upper:]' '[:lower:]')
+            if [[ ! "$TAG" =~ ^[a-z]+$ ]]; then TAG="next"; fi
+            pnpm publish --access public --no-git-checks --provenance --tag "$TAG"
+          else
+            pnpm publish --access public --no-git-checks --provenance
+          fi
 
       - name: Create Git tag
         if: steps.version_check.outputs.changed == 'true'
